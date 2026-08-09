@@ -36,14 +36,14 @@ namespace FairyRgbController.Services
                 var classic = BluetoothDevice.GetDeviceSelector();
                 var allSelector = $"({bPaired}) OR ({bUnpaired}) OR ({classic})";
 
-                // 15 rounds of scanning, 2s each + 1s gaps = ~45 seconds
                 var fairyDevices = new List<BleDeviceInfo>();
 
-                for (int round = 0; round < 15; round++)
+                // Quick scan: 3 rounds of 3s each = ~12 seconds total
+                for (int round = 0; round < 3; round++)
                 {
-                    NotifyStatus($"Scan {round + 1}/15 ({list.Count} found)...");
+                    NotifyStatus($"Skannaa {round + 1}/3 ({list.Count} löydetty)...");
                     var devices = await DeviceInformation.FindAllAsync(allSelector)
-                        .AsTask().WaitAsync(TimeSpan.FromMilliseconds(5000));
+                        .AsTask().WaitAsync(TimeSpan.FromMilliseconds(3000));
 
                     int added = 0;
                     foreach (var di in devices)
@@ -62,8 +62,6 @@ namespace FairyRgbController.Services
                         }
                     }
 
-                    NotifyStatus($"Round {round + 1}: +{added} new (total: {list.Count})");
-
                     // Filter to only FAIRY/HELLO devices
                     fairyDevices = list
                         .Where(d => d.Name.IndexOf("fairy", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -72,16 +70,18 @@ namespace FairyRgbController.Services
 
                     DevicesUpdated?.Invoke(this, fairyDevices);
 
-                    if (fairyDevices.Count > 3) break; // Found enough fairy devices
-                    if (round < 14) await Task.Delay(1000);
+                    if (fairyDevices.Count > 0) break; // Found fairy device(s)
+                    if (round < 2) await Task.Delay(500);
                 }
 
-                NotifyStatus($"Done: {list.Count} device(s), {fairyDevices.Count} fairy");
+                NotifyStatus(fairyDevices.Count > 0
+                    ? $"Löydetty: {fairyDevices.Count} Fairy-laite(tta)"
+                    : "Ei Fairy-laitteita");
                 DevicesUpdated?.Invoke(this, fairyDevices);
             }
             catch (Exception ex)
             {
-                NotifyStatus($"Error: {ex.Message}");
+                NotifyStatus($"Virhe: {ex.Message}");
             }
 
             return list;
@@ -115,23 +115,32 @@ namespace FairyRgbController.Services
                 var gatt = await _device.GetGattServicesAsync(BluetoothCacheMode.Uncached);
                 if (gatt.Status == GattCommunicationStatus.Success)
                 {
+                    // Try Hello Fairy custom service (0000ff12) first
                     var svc = gatt.Services?.FirstOrDefault(s => s.Uuid == HelloFairyProtocol.ServiceUuid);
+                    Guid cmdUuid = HelloFairyProtocol.CommandCharacteristicUuid;
+
+                    // Fallback to Nordic UART service if Hello Fairy not found
+                    if (svc == null)
+                    {
+                        svc = gatt.Services?.FirstOrDefault(s => s.Uuid == HelloFairyProtocol.AltServiceUuid);
+                        cmdUuid = HelloFairyProtocol.AltCommandCharacteristicUuid;
+                    }
+
                     if (svc != null)
                     {
                         var chr = await svc.GetCharacteristicsAsync(BluetoothCacheMode.Uncached);
-                        _commandCharacteristic = chr.Characteristics?.FirstOrDefault(c =>
-                            c.Uuid == HelloFairyProtocol.CommandCharacteristicUuid);
+                        _commandCharacteristic = chr.Characteristics?.FirstOrDefault(c => c.Uuid == cmdUuid);
                         if (_commandCharacteristic != null)
                         {
                             _isConnected = true;
-                            NotifyStatus($"✓ Connected to {deviceInfo.Name}");
+                            NotifyStatus($"✓ Yhdistetty: {deviceInfo.Name}");
                             return;
                         }
                     }
                 }
                 await Task.Delay(500 * (r + 1));
             }
-            throw new Exception($"Hello Fairy service not found on {deviceInfo.Name}");
+            throw new Exception($"Hello Fairy -palvelua ei löytynyt laitteelta {deviceInfo.Name}");
         }
 
         private void OnDisconnect(BluetoothLEDevice sender, object args)
@@ -139,7 +148,7 @@ namespace FairyRgbController.Services
             if (sender.ConnectionStatus == BluetoothConnectionStatus.Disconnected)
             {
                 _isConnected = false;
-                NotifyStatus("Disconnected.");
+                NotifyStatus("Yhteys katkaistu");
             }
         }
 
@@ -153,7 +162,7 @@ namespace FairyRgbController.Services
             }
             _commandCharacteristic = null;
             _isConnected = false;
-            NotifyStatus("Disconnected.");
+            NotifyStatus("Yhteys katkaistu");
             await Task.CompletedTask;
         }
 

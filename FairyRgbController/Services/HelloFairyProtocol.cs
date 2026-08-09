@@ -7,9 +7,17 @@ namespace FairyRgbController.Services
 {
     public static class HelloFairyProtocol
     {
-        public static readonly Guid ServiceUuid = new Guid("49535343-fe7d-4ae5-8fa9-9fafd205e455");
-        public static readonly Guid CommandCharacteristicUuid = new Guid("49535343-8841-43f4-a8d4-ecbe34729bb3");
-        public static readonly Guid NotifyCharacteristicUuid = new Guid("49535343-1E4D-4BD9-BA61-23C647249616");
+        // F15C uses Hello Fairy custom service (0000ff12)
+        // Some older devices may use Nordic UART service (49535343)
+        // Try Hello Fairy first, fall back to Nordic UART
+        public static readonly Guid ServiceUuid = new Guid("0000ff12-0000-1000-8000-00805f9b34fb");
+        public static readonly Guid CommandCharacteristicUuid = new Guid("0000ff14-0000-1000-8000-00805f9b34fb");
+        public static readonly Guid NotifyCharacteristicUuid = new Guid("0000ff15-0000-1000-8000-00805f9b34fb");
+
+        // Alternative Nordic UART UUIDs for backwards compatibility
+        public static readonly Guid AltServiceUuid = new Guid("49535343-fe7d-4ae5-8fa9-9fafd205e455");
+        public static readonly Guid AltCommandCharacteristicUuid = new Guid("49535343-8841-43f4-a8d4-ecbe34729bb3");
+        public static readonly Guid AltNotifyCharacteristicUuid = new Guid("49535343-1E4D-4BD9-BA61-23C647249616");
 
         public const byte Prefix = 0xAA;
         public const byte CmdPower = 0x02;

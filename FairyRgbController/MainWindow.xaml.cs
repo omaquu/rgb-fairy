@@ -115,30 +115,27 @@ namespace FairyRgbController
                     .ToList();
 
                 DevicesListBox.ItemsSource = _foundDevices;
-                DevicesListBox.Visibility = _foundDevices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                DevicesListBox.Visibility = _foundDevices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
 
                 if (_foundDevices.Count == 0)
                 {
-                    ConnectionStatus.Text = "Laitteita ei löytynyt";
-                    DeviceInfo.Text = "Tarkista Bluetooth";
-                }
+                    DeviceInfo.Text = "Laitteita ei löytynyt — tarkista Bluetooth";
+                    }
                 else if (_foundDevices.Count == 1)
                 {
                     _selectedDevice = _foundDevices[0];
-                    DeviceName.Text = _foundDevices[0].Name;
-                    DeviceInfo.Text = "1 laite löydetty";
+                    DeviceInfo.Text = $"✓ {_foundDevices[0].Name}";
                     ConnectButton.IsEnabled = true;
                 }
                 else
                 {
-                    DeviceInfo.Text = $"{_foundDevices.Count} laitetta löydetty";
+                    DeviceInfo.Text = $"{_foundDevices.Count} laitetta — valitse alapuolelta";
                     ConnectButton.IsEnabled = true;
                 }
             }
             catch (Exception ex)
             {
-                ConnectionStatus.Text = $"Virhe: {ex.Message}";
-                DeviceInfo.Text = ex.Message;
+                DeviceInfo.Text = $"Virhe: {ex.Message}";
             }
             finally
             {
@@ -152,7 +149,7 @@ namespace FairyRgbController
             if (DevicesListBox.SelectedItem is BleDeviceInfo device)
             {
                 _selectedDevice = device;
-                DeviceName.Text = device.Name;
+                DeviceInfo.Text = $"✓ {device.Name}";
                 ConnectButton.IsEnabled = true;
             }
         }
@@ -189,7 +186,8 @@ namespace FairyRgbController
             }
             catch (Exception ex)
             {
-                ConnectionStatus.Text = $"Virhe: {ex.Message}";
+                ConnectionStatus.Text = ex.Message;
+                DeviceInfo.Text = ex.Message;
                 ConnectButton.Content = "Yhdistä";
                 ConnectButton.IsEnabled = true;
             }
@@ -197,7 +195,20 @@ namespace FairyRgbController
 
         private void OnStatusChanged(object? sender, string status)
         {
-            Dispatcher.Invoke(() => ConnectionStatus.Text = status);
+            Dispatcher.Invoke(() =>
+            {
+                ConnectionStatus.Text = status;
+                // Update status dot color
+                if (StatusDot != null)
+                {
+                    if (status.Contains("✓") || status.Contains("Yhdistetty"))
+                        StatusDot.Fill = (Brush)FindResource("Success");
+                    else if (status.Contains("Virhe") || status.Contains("katkaistu"))
+                        StatusDot.Fill = (Brush)FindResource("Danger");
+                    else
+                        StatusDot.Fill = (Brush)FindResource("AccentLight");
+                }
+            });
         }
 
         private void OnDevicesUpdated(object? sender, List<BleDeviceInfo> devices)
@@ -206,14 +217,24 @@ namespace FairyRgbController
             {
                 _foundDevices = devices;
                 DevicesListBox.ItemsSource = devices;
-                DevicesListBox.Visibility = devices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                DevicesListBox.Visibility = devices.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+                if (devices.Count == 1)
+                {
+                    _selectedDevice = devices[0];
+                    DeviceInfo.Text = $"✓ {devices[0].Name}";
+                    ConnectButton.IsEnabled = true;
+                }
             });
         }
 
         private void UpdateConnectionUI(bool connected)
         {
             ConnectionStatus.Text = connected ? $"Yhdistetty: {_selectedDevice?.Name}" : "Ei yhdistetty";
-            DeviceInfo.Text = connected ? "Valmiina" : "Paina skannaa löytääksesi";
+            DeviceInfo.Text = connected ? "Valmiina" : "";
+            if (StatusDot != null)
+            {
+                StatusDot.Fill = connected ? (Brush)FindResource("Success") : (Brush)FindResource("TextMuted");
+            }
         }
 
         #endregion
@@ -222,26 +243,16 @@ namespace FairyRgbController
 
         private void BuildEffectButtons()
         {
-            EffectsWrapPanel.Children.Clear();
-
+            var effectList = new List<PresetDef>();
             foreach (var preset in Presets)
             {
                 var effect = EffectsManager.GetOrCreateEffect((byte)preset.Id, preset.Name);
-                var displayName = !string.IsNullOrEmpty(effect.CustomName) ? effect.CustomName : preset.Name;
-
-                var btn = new Button
-                {
-                    Content = $"{preset.Icon} {displayName}",
-                    Tag = (byte)preset.Id,
-                    Style = (Style)FindResource("EffectBtn"),
-                    ToolTip = $"ID: {preset.Id}"
-                };
-
-                btn.Click += EffectButton_Click;
-                btn.MouseRightButtonDown += EffectButton_RightClick;
-
-                EffectsWrapPanel.Children.Add(btn);
+                // Use custom name if set, otherwise original
+                effectList.Add(new PresetDef(preset.Id,
+                    !string.IsNullOrEmpty(effect.CustomName) ? effect.CustomName : preset.Name,
+                    preset.Icon));
             }
+            EffectsItemsControl.ItemsSource = effectList;
         }
 
         private async void EffectButton_Click(object sender, RoutedEventArgs e)
@@ -249,6 +260,15 @@ namespace FairyRgbController
             if (sender is Button btn && btn.Tag is byte id)
             {
                 _selectedPresetId = id;
+
+                // Show selected effect name
+                var preset = Presets.FirstOrDefault(p => p.Id == id);
+                if (preset != null && SelectedEffectName != null)
+                {
+                    var effect = EffectsManager.GetOrCreateEffect(id, preset.Name);
+                    var displayName = !string.IsNullOrEmpty(effect.CustomName) ? effect.CustomName : preset.Name;
+                    SelectedEffectName.Text = $"→ {displayName} (ID: {id})";
+                }
 
                 if (_isPowerOn)
                 {
@@ -280,7 +300,7 @@ namespace FairyRgbController
                 var panel = new StackPanel { Margin = new Thickness(20) };
                 panel.Children.Add(new TextBlock
                 {
-                    Text = $"{preset.Name} (ID: {id})",
+                    Text = $"{preset.Icon} {preset.Name} (ID: {id})",
                     FontSize = 14,
                     Margin = new Thickness(0, 0, 0, 12)
                 });
@@ -374,7 +394,11 @@ namespace FairyRgbController
 
         private async void PowerButton_Click(object sender, RoutedEventArgs e)
         {
-            if (!_fairyService.IsConnected) return;
+            if (!_fairyService.IsConnected)
+            {
+                DeviceInfo.Text = "Yhdistä ensin laite!";
+                return;
+            }
 
             _isPowerOn = !_isPowerOn;
 
@@ -393,7 +417,11 @@ namespace FairyRgbController
 
         private async void QuickColor_Click(object sender, RoutedEventArgs e)
         {
-            if (!_fairyService.IsConnected) return;
+            if (!_fairyService.IsConnected)
+            {
+                DeviceInfo.Text = "Yhdistä ensin laite!";
+                return;
+            }
 
             if (sender is Button btn && btn.Tag is string colorHex)
             {
@@ -413,6 +441,13 @@ namespace FairyRgbController
 
                 _selectedPresetId = presetId;
                 await _fairyService.SetPresetAsync(presetId, (int)BrightnessSlider.Value);
+
+                // Update selected effect display
+                var preset = Presets.FirstOrDefault(p => p.Id == presetId);
+                if (preset != null && SelectedEffectName != null)
+                {
+                    SelectedEffectName.Text = $"→ {preset.Name} (ID: {presetId})";
+                }
 
                 if (!_isPowerOn)
                 {
@@ -447,51 +482,18 @@ namespace FairyRgbController
         }
 
         #endregion
-
-        // Smooth scroll by ~200px per click
-        private const double EffectsScrollStep = 200;
-
-        private void EffectsLeft_Click(object sender, RoutedEventArgs e)
-        {
-            EffectsScrollViewer.ScrollToHorizontalOffset(
-                Math.Max(0, EffectsScrollViewer.HorizontalOffset - EffectsScrollStep));
-        }
-
-        private void EffectsRight_Click(object sender, RoutedEventArgs e)
-        {
-            EffectsScrollViewer.ScrollToHorizontalOffset(
-                Math.Min(EffectsScrollViewer.ScrollableWidth,
-                    EffectsScrollViewer.HorizontalOffset + EffectsScrollStep));
-        }
-
-        private void EffectsScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
-        {
-            UpdateEffectsCounter();
-        }
-
-        private void UpdateEffectsCounter()
-        {
-            // Calculate which effect is visible (approximate based on scroll position)
-            double offset = EffectsScrollViewer.HorizontalOffset;
-            double itemWidth = 85; // Approximate width per effect button
-            int currentIndex = (int)(offset / itemWidth) + 1;
-            int total = Presets.Length;
-            if (currentIndex > total) currentIndex = total;
-            if (EffectsCounter != null)
-                EffectsCounter.Text = $"{currentIndex} / {total}";
-        }
     }
 
     // Simple preset definition
     public class PresetDef
     {
-        public int Id { get; }
+        public byte Id { get; }
         public string Name { get; }
         public string Icon { get; }
 
         public PresetDef(int id, string name, string icon)
         {
-            Id = id;
+            Id = (byte)id;
             Name = name;
             Icon = icon;
         }

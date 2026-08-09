@@ -42,8 +42,12 @@ namespace FairyRgbController
         public PixelEditorWindow()
         {
             InitializeComponent();
-            InitializeGrid();
-            UpdateSpeedLabel();
+            // Initialize grid after XAML is loaded
+            Loaded += (s, e) =>
+            {
+                InitializeGrid();
+                UpdateSpeedLabel();
+            };
         }
 
         public PixelEditorWindow(HelloFairyService service) : this()
@@ -58,6 +62,8 @@ namespace FairyRgbController
         
         private void InitializeGrid()
         {
+            if (PixelCanvas == null) return; // Guard against null during init
+            
             _pixels = new MediaColor[_gridHeight, _gridWidth];
             PixelCanvas.Children.Clear();
             _cells.Clear();
@@ -101,7 +107,7 @@ namespace FairyRgbController
         
         private void GridSizeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (GridSizeCombo == null) return;
+            if (GridSizeCombo == null || PixelCanvas == null) return; // Guard during init
             
             switch (GridSizeCombo.SelectedIndex)
             {
