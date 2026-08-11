@@ -1,0 +1,48 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    
+    steps:
+    - uses: actions/checkout@v4
+    
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '8.0.x'
+    
+    - name: Restore
+      run: dotnet restore FairyRgbController/FairyRgbController.csproj
+    
+    - name: Build
+      run: dotnet build FairyRgbController/FairyRgbController.csproj --configuration Release --no-restore
+    
+    - name: Publish (self-contained)
+      run: dotnet publish FairyRgbController/FairyRgbController.csproj --configuration Release -r win-x64 --self-contained false -o publish
+    
+    - name: Zip artifact
+      shell: pwsh
+      run: |
+        Compress-Archive -Path publish/* -DestinationPath RGB-Fairy-${{ github.sha }}.zip
+    
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: RGB-Fairy-Build
+        path: RGB-Fairy-${{ github.sha }}.zip
+    
+    - name: Create Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: build-${{ github.run_number }}
+        name: RGB Fairy Build #${{ github.run_number }}
+        files: RGB-Fairy-${{ github.sha }}.zip
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
