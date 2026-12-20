@@ -1,13 +1,29 @@
 # Hello Fairy F15C - Effect ID Reference
 
-## Verified Working Effect IDs (F15C Model)
+## Verified Effect IDs (LÄHDE: HA-integraatio ~/hello_fairy_ble EFFECT_PRESETS —
+todennettu toimiva toteutus oikealla lampulla; 20.12.2026 korjattu, aiempi
+"verified"-lista oli arvailua ja ristiriitainen itsensä kanssa)
 
-| ID  | Name (EN)      | Name (FI)      | Notes                              |
-|-----|----------------|----------------|------------------------------------|
-| 01  | White          | Valkoinen      | ✅ Verified - Solid white light    |
-| 08  | Pumpkin        | Kurpitsa        | ✅ Verified - Halloween pumpkin   |
-| 12  | Flower         | Kukka           | ✅ Verified - Flower pattern       |
-| 20  | Heart          | Sydän          | ✅ Verified - Pulsing heart        |
+| ID  | Name (EN)                 | Name (FI)                    |
+|-----|---------------------------|------------------------------|
+| 08  | Blue with Pink Sparkle    | Sininen pinkki kimmely       |
+| 17  | Fireworks                 | Ilotulite                    |
+| 18  | Xmas                      | Joulu                        |
+| 20  | Halloween                 | Halloween                    |
+| 39  | July 4th                  | Itsenäisyyspäivä             |
+| 40  | Red Gold                  | Punakulta                    |
+| 41  | Blue White Dissolve       | Sinivalkoinen haalistus      |
+| 46  | Valentine                 | Ystävänpäivä                 |
+| 47  | St. Patrick               | Irlannin päivä               |
+| 48  | May Day                   | Vappu                        |
+| 50  | Candy Cane                | Karkkikeppi                  |
+| 54  | Snow Day                  | Lumipäivä                    |
+| 56  | Blue Sparkle              | Sininen kimmely              |
+| 57  | White Sparkle             | Valkoinen kimmely            |
+
+Sekä HA-integraation EFFECT_PRESETS että alla oleva "Known Effect IDs" -lista
+(Lähde: APK/Home Assistant) sopivat yhteen — tämä on ainoa ristiriidaton lähde.
+Regressiotarkistus: `python3 tools/check_presets.py` (ajetaan CI:ssä).
 
 ## Known Effect IDs (from APK/Home Assistant)
 
@@ -71,14 +87,11 @@ AA 03 LL MM PP BB BB CC
 # Valkoinen (White) at 100% brightness
 AA-03-04-02-01-03-E8
 
-# Kurpitsa (Pumpkin) at 100% brightness  
-AA-03-04-02-08-03-E8
+# Halloween at 100% brightness (ID 20)
+AA-03-04-02-14-03-E8
 
-# Kukka (Flower) at 100% brightness
-AA-03-04-02-0C-03-E8
-
-# Sydän (Heart) at 80% brightness
-AA-03-04-02-14-03-20
+# Karkkikeppi (Candy Cane) at 80% brightness (ID 50)
+AA-03-04-02-32-03-20
 ```
 
 ## F15C Model Limitations
@@ -144,5 +157,5 @@ If solid colors (1-7) don't work as expected, the device may use different RGB v
 
 ### Wrong effect shows
 - The F15C model has different effect mappings than other models
-- If ID 8 shows "Blue Pink Sparkle" instead of "Pumpkin", your device is a different model
+- ID 8 = "Blue with Pink Sparkle" F15C:ssä (EI Pumpkin) — katso todennettu lista ylhäällä
 - Find your model's effect IDs through testing

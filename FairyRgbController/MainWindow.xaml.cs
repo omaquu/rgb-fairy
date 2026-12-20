@@ -17,7 +17,7 @@ namespace FairyRgbController
         private List<BleDeviceInfo> _foundDevices = new();
         private BleDeviceInfo? _selectedDevice;
         private bool _isPowerOn;
-        private byte _selectedPresetId = 8; // Default to Kurpitsa
+        private byte _selectedPresetId = 1; // Default: Valkoinen (todennettu ID 1; entinen "Kurpitsa" ID 8 oli arvaus)
 
         // All 58 presets for F15C
         private static readonly PresetDef[] Presets = new PresetDef[]
@@ -29,7 +29,7 @@ namespace FairyRgbController
             new PresetDef(5, "Keltainen", "🟡"),
             new PresetDef(6, "Violetti", "🟣"),
             new PresetDef(7, "Oranssi", "🟠"),
-            new PresetDef(8, "Kurpitsa", "🎃"),
+            new PresetDef(8, "Sininen pinkki kimmely", "🎃"),
             new PresetDef(9, "Lumihiutale", "❄️"),
             new PresetDef(10, "Sydän", "❤️"),
             new PresetDef(11, "Ruusu", "🌹"),
@@ -38,10 +38,10 @@ namespace FairyRgbController
             new PresetDef(14, "Aalto", "🌊"),
             new PresetDef(15, "Strobo", "⚡"),
             new PresetDef(16, "Sade", "🌧️"),
-            new PresetDef(17, "Savu", "🌫️"),
-            new PresetDef(18, "Soihtu", "🔥"),
+            new PresetDef(17, "Ilotulite", "🌫️"),
+            new PresetDef(18, "Joulu", "🔥"),
             new PresetDef(19, "Pallo", "🎈"),
-            new PresetDef(20, "Pupu", "🐰"),
+            new PresetDef(20, "Halloween", "🐰"),
             new PresetDef(21, "Lehti", "🍃"),
             new PresetDef(22, "Puunsiru", "🌿"),
             new PresetDef(23, "Perhonen", "🦋"),
@@ -60,25 +60,25 @@ namespace FairyRgbController
             new PresetDef(36, "Tähti", "⭐"),
             new PresetDef(37, "Muffinssi", "🧁"),
             new PresetDef(38, "Suklaa", "🍫"),
-            new PresetDef(39, "Karkki", "🍬"),
-            new PresetDef(40, "Piparkakku", "🥧"),
-            new PresetDef(41, "Imppi", "🧚"),
+            new PresetDef(39, "Itsenäisyyspäivä", "🍬"),
+            new PresetDef(40, "Punakulta", "🥧"),
+            new PresetDef(41, "Sinivalkoinen haalistus", "🧚"),
             new PresetDef(42, "Poro", "🦌"),
             new PresetDef(43, "Reki", "🛷"),
             new PresetDef(44, "Suklaapatukka", "🍫"),
             new PresetDef(45, "Kermakakku", "🍥"),
-            new PresetDef(46, "Klovni", "🤡"),
-            new PresetDef(47, "Hassu", "😜"),
-            new PresetDef(48, "Ilo", "😊"),
+            new PresetDef(46, "Ystävänpäivä", "🤡"),
+            new PresetDef(47, "Irlannin päivä", "😜"),
+            new PresetDef(48, "Vappu", "😊"),
             new PresetDef(49, "Surullinen", "😢"),
-            new PresetDef(50, "Vihainen", "😡"),
+            new PresetDef(50, "Karkkikeppi", "😡"),
             new PresetDef(51, "Yllätys", "🎁"),
             new PresetDef(52, "Kulta", "🏆"),
             new PresetDef(53, "Hopea", "🥈"),
-            new PresetDef(54, "Pronssi", "🥉"),
+            new PresetDef(54, "Lumipäivä", "🥉"),
             new PresetDef(55, "Palkinto", "🏅"),
-            new PresetDef(56, "Sateenkaari", "🌈"),
-            new PresetDef(57, "Vuorovesi", "🌊"),
+            new PresetDef(56, "Sininen kimmely", "🌈"),
+            new PresetDef(57, "Valkoinen kimmely", "🌊"),
             new PresetDef(58, "Meri", "🏖️"),
         };
 
