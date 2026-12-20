@@ -166,7 +166,9 @@ namespace FairyRgbController.Services
         // Notify-käsittelijä: kirjaa ACK:t ja tilapäivitykset lokiin (AppLogger)
         private void OnNotifyValueChanged(GattCharacteristic sender, GattValueChangedEventArgs args)
         {
-            var data = args.CharacteristicValue.ToArray();
+            var reader = DataReader.FromBuffer(args.CharacteristicValue);
+            var data = new byte[args.CharacteristicValue.Length];
+            reader.ReadBytes(data);
             AppLogger.WriteLine("BLE", $"RX: {BitConverter.ToString(data)}");
             // Tunnista ACK ja päivätila
             if (data.Length >= 4 && data[0] == 0xAA)
