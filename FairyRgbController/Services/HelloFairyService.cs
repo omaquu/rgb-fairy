@@ -18,10 +18,6 @@ namespace FairyRgbController.Services
         private bool _isConnected;
         private bool _isPowerOn;
 
-        // ACK-tarkkailu: notify-kanaalin viimeisimmät tavut (AA 02 00 AC / AA 03 00 AD)
-        private readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> _notifyLog
-            = new();
-
         public event EventHandler<string>? StatusChanged;
         public event EventHandler<List<BleDeviceInfo>>? DevicesUpdated;
 
@@ -142,7 +138,7 @@ namespace FairyRgbController.Services
                             // Notify-kuuntelu päälle (ACK + tilapäivitykset) — HA-versio
                             // odottaa ACK:tä; ilman kuuntelua emme tiedä toimiiko komento.
                             var notify = chr.Characteristics?.FirstOrDefault(c => c.Uuid == notifyUuid);
-                            if (notify != null && (notify.Properties & GattCharacteristicProperties.Notify) != 0)
+                            if (notify != null && (notify.CharacteristicProperties & GattCharacteristicProperties.Notify) != 0)
                             {
                                 try
                                 {
@@ -171,8 +167,6 @@ namespace FairyRgbController.Services
         private void OnNotifyValueChanged(GattCharacteristic sender, GattValueChangedEventArgs args)
         {
             var data = args.CharacteristicValue.ToArray();
-            _notifyLog.Enqueue(data);
-            while (_notifyLog.Count > 32) _notifyLog.TryDequeue(out _);
             AppLogger.WriteLine("BLE", $"RX: {BitConverter.ToString(data)}");
             // Tunnista ACK ja päivätila
             if (data.Length >= 4 && data[0] == 0xAA)
