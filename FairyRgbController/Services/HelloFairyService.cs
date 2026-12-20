@@ -14,7 +14,13 @@ namespace FairyRgbController.Services
     {
         private BluetoothLEDevice? _device;
         private GattCharacteristic? _commandCharacteristic;
+        private GattCharacteristic? _notifyCharacteristic;
         private bool _isConnected;
+        private bool _isPowerOn;
+
+        // ACK-tarkkailu: notify-kanaalin viimeisimmät tavut (AA 02 00 AC / AA 03 00 AD)
+        private readonly System.Collections.Concurrent.ConcurrentQueue<byte[]> _notifyLog
+            = new();
 
         public event EventHandler<string>? StatusChanged;
         public event EventHandler<List<BleDeviceInfo>>? DevicesUpdated;
@@ -115,15 +121,16 @@ namespace FairyRgbController.Services
                 var gatt = await _device.GetGattServicesAsync(BluetoothCacheMode.Uncached);
                 if (gatt.Status == GattCommunicationStatus.Success)
                 {
-                    // Try Hello Fairy custom service (0000ff12) first
+                    // NUS ensin (todennettu toimivaksi HA-versiossa), ff12 fallback
                     var svc = gatt.Services?.FirstOrDefault(s => s.Uuid == HelloFairyProtocol.ServiceUuid);
                     Guid cmdUuid = HelloFairyProtocol.CommandCharacteristicUuid;
+                    Guid notifyUuid = HelloFairyProtocol.NotifyCharacteristicUuid;
 
-                    // Fallback to Nordic UART service if Hello Fairy not found
                     if (svc == null)
                     {
                         svc = gatt.Services?.FirstOrDefault(s => s.Uuid == HelloFairyProtocol.AltServiceUuid);
                         cmdUuid = HelloFairyProtocol.AltCommandCharacteristicUuid;
+                        notifyUuid = HelloFairyProtocol.AltNotifyCharacteristicUuid;
                     }
 
                     if (svc != null)
@@ -132,6 +139,23 @@ namespace FairyRgbController.Services
                         _commandCharacteristic = chr.Characteristics?.FirstOrDefault(c => c.Uuid == cmdUuid);
                         if (_commandCharacteristic != null)
                         {
+                            // Notify-kuuntelu päälle (ACK + tilapäivitykset) — HA-versio
+                            // odottaa ACK:tä; ilman kuuntelua emme tiedä toimiiko komento.
+                            var notify = chr.Characteristics?.FirstOrDefault(c => c.Uuid == notifyUuid);
+                            if (notify != null && (notify.Properties & GattCharacteristicProperties.Notify) != 0)
+                            {
+                                try
+                                {
+                                    await notify.WriteClientCharacteristicConfigurationDescriptorAsync(
+                                        GattClientCharacteristicConfigurationDescriptorValue.Notify);
+                                    _notifyCharacteristic = notify;
+                                    notify.ValueChanged += OnNotifyValueChanged;
+                                }
+                                catch (Exception ex)
+                                {
+                                    AppLogger.WriteLine("BLE", $"Notify subscribe epäonnistui (ei kriittinen): {ex.Message}");
+                                }
+                            }
                             _isConnected = true;
                             NotifyStatus($"✓ Yhdistetty: {deviceInfo.Name}");
                             return;
@@ -141,6 +165,24 @@ namespace FairyRgbController.Services
                 await Task.Delay(500 * (r + 1));
             }
             throw new Exception($"Hello Fairy -palvelua ei löytynyt laitteelta {deviceInfo.Name}");
+        }
+
+        // Notify-käsittelijä: kirjaa ACK:t ja tilapäivitykset lokiin (AppLogger)
+        private void OnNotifyValueChanged(GattCharacteristic sender, GattValueChangedEventArgs args)
+        {
+            var data = args.CharacteristicValue.ToArray();
+            _notifyLog.Enqueue(data);
+            while (_notifyLog.Count > 32) _notifyLog.TryDequeue(out _);
+            AppLogger.WriteLine("BLE", $"RX: {BitConverter.ToString(data)}");
+            // Tunnista ACK ja päivätila
+            if (data.Length >= 4 && data[0] == 0xAA)
+            {
+                if (data[1] == 0x02) _isPowerOn = data.Length < 3 || data[2] != 0x00;
+                if (data[1] == 0x03 && data.Length >= 10 && data[2] == 0x08)
+                {
+                    // tilapäivitys: mode data[4], preset data[8] (HA api.py parse)
+                }
+            }
         }
 
         private void OnDisconnect(BluetoothLEDevice sender, object args)
@@ -160,8 +202,14 @@ namespace FairyRgbController.Services
                 _device.Dispose();
                 _device = null;
             }
+            if (_notifyCharacteristic != null)
+            {
+                try { _notifyCharacteristic.ValueChanged -= OnNotifyValueChanged; } catch { }
+            }
+            _notifyCharacteristic = null;
             _commandCharacteristic = null;
             _isConnected = false;
+            _isPowerOn = false;
             NotifyStatus("Yhteys katkaistu");
             await Task.CompletedTask;
         }
@@ -171,7 +219,9 @@ namespace FairyRgbController.Services
             if (!_isConnected || _commandCharacteristic == null) throw new InvalidOperationException();
             var w = new DataWriter();
             w.WriteBytes(data);
-            await _commandCharacteristic.WriteValueAsync(w.DetachBuffer(), GattWriteOption.WriteWithResponse);
+            // HA-versio (todennettu toimivaksi): write_gatt_char(..., response=False)
+            // = WriteWithoutResponse. Laite kuittaa ACK:llä notify-kanaalissa.
+            await _commandCharacteristic.WriteValueAsync(w.DetachBuffer(), GattWriteOption.WriteWithoutResponse);
         }
 
         // Send raw DIY command for pixel effects
@@ -186,6 +236,7 @@ namespace FairyRgbController.Services
         public async Task SetPowerAsync(bool on)
         {
             await Write(HelloFairyProtocol.BuildPowerCommand(on));
+            _isPowerOn = on;
             NotifyStatus(on ? "ON" : "OFF");
         }
 
@@ -193,7 +244,16 @@ namespace FairyRgbController.Services
             => await Write(HelloFairyProtocol.BuildColorCommand(h, s, v));
 
         public async Task SetPresetAsync(byte id, int b)
-            => await Write(HelloFairyProtocol.BuildPresetCommand(id, b));
+        {
+            // Todennettu HA-versiosta: jos power ei ole päällä, preset ei ota
+            // → lähetä ensin ON + 0.1 s tauko, sitten preset
+            if (!_isPowerOn)
+            {
+                await SetPowerAsync(true);
+                await Task.Delay(100);
+            }
+            await Write(HelloFairyProtocol.BuildPresetCommand(id, b));
+        }
 
         public Task TurnOffAsync() => SetPowerAsync(false);
 
