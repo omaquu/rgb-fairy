@@ -65,6 +65,9 @@ notifikaatiosta (timeout 5 s). WPF:ssä WriteWithoutResponse + notify-kuuntelu.
 
 ## Testausketju (Linux → WPF)
 
-- [ ] bleak-testi: yhteys NUS:aan + power ON/OFF + yksi preset (vain lamppu todistaa)
-- [ ] WPF-CI vihreä (windows-latest, dotnet 8)
+- [x] Paketit todennettu yksikkötestillä: `tools/bleak_protocol_test.py --selftest`
+  (9/9 OK 23.12.2026 — power/preset/hsv/checksum täsmää HA-integraation logiikkaan)
+- [ ] bleak-laitetest: `tools/bleak_protocol_test.py --scan` sitten `--addr XX --preset 17 --power both`
+  (ESTE 23.12.2026: tämä Linux-host on VM — ei BT-adapteria lainkaan; aja koneella jossa BT)
+- [x] WPF-CI vihreä (windows-latest, dotnet 8, release build-8)
 - [ ] Jukan käden testi: napit tekevät mitä lukee
